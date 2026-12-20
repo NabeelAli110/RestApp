@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DINEPRO RESTAURANT POS v1.1</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-logo">🍽️</div>
+        <div>
+          <h1>DINEPRO POS</h1>
+          <span>Restaurant Edition v1.1</span>
+        </div>
+      </div>
+
+      <nav class="nav-menu">
+        <button class="nav-btn active" data-view="pos" onclick="switchView('pos')">
+          <span>🧾</span> POS / Pay &amp; Print <kbd>F1</kbd>
+        </button>
+        <button class="nav-btn" data-view="kitchen" onclick="switchView('kitchen')">
+          <span>👨‍🍳</span> Pending / Hold <kbd>F2</kbd>
+          <span class="badge" id="pendingBadge">0</span>
+        </button>
+        <button class="nav-btn" data-view="menu" onclick="switchView('menu')">
+          <span>🍔</span> Menu Management <kbd>F3</kbd>
+        </button>
+        <button class="nav-btn" data-view="history" onclick="switchView('history')">
+          <span>📊</span> Sales Reports <kbd>F4</kbd>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-dot"></div>
+        <div>
+          <strong id="activeOperator">Counter Cashier 01</strong>
+          <small>Local Offline Mode</small>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <main class="main-content">
+      <header class="topbar">
+        <div class="topbar-info">
+          <h2 id="pageTitle">Counter POS — Order, Pay &amp; Dual Print</h2>
+          <span id="liveClock"></span>
+        </div>
+        <div class="role-switcher">
+          <button class="role-pill active" id="pillPos" onclick="switchView('pos')">Counter Billing</button>
+          <button class="role-pill" id="pillHistory" onclick="switchView('history')">Sales Reports</button>
+        </div>
+      </header>
+
+      <!-- VIEW 1: POS ORDER ENTRY + DIRECT PAYMENT & DUAL PRINT -->
+      <section class="view active" id="view-pos">
+        <div class="pos-grid">
+          <!-- Left: Categories + Menu Grid -->
+          <div class="pos-left">
+            <div class="toolbar card">
+              <div class="order-type-toggle">
+                <button class="type-btn active" id="btnDineIn" onclick="setOrderType('Dine-In')">🪑 Dine-In</button>
+                <button class="type-btn" id="btnTakeaway" onclick="setOrderType('Takeaway')">🛍️ Takeaway</button>
+                <button class="type-btn" id="btnDelivery" onclick="setOrderType('Delivery')">🛵 Delivery</button>
+              </div>
+              <input type="text" id="menuSearch" placeholder="Search dish or drink..." oninput="renderMenuGrid()" />
+            </div>
+
+            <div class="category-bar" id="categoryBar"></div>
+            <div class="menu-grid" id="menuGrid"></div>
+          </div>
+
+          <!-- Right: Order Cart + Payment -->
+          <div class="pos-right card">
+            <div class="cart-header">
+              <h3>Current Order</h3>
+              <span class="order-type-tag" id="orderTypeTag">Dine-In</span>
+            </div>
+
+            <div class="customer-strip">
+              <input type="text" id="tableOrName" placeholder="Table # / Customer Name" />
+              <input type="text" id="custPhone" placeholder="Phone (Optional)" />
+            </div>
+
+            <div class="cart-items" id="cartItems">
+              <div class="empty-cart">Tap any menu item to add it to the order.</div>
+            </div>
+
+            <div class="cart-footer">
+              <div class="totals-list">
+                <div class="total-row">
+                  <span>Subtotal</span>
+                  <strong id="subTotal">Rs. 0.00</strong>
+                </div>
+                <div class="total-row">
+                  <span>Discount (%)</span>
+                  <input type="number" id="discountPct" value="0" min="0" max="100" oninput="renderCart()" class="disc-input" />
+                </div>
+                <div class="total-row net-row">
+                  <span>Net Payable</span>
+                  <strong id="netPayable">Rs. 0.00</strong>
+                </div>
+              </div>
+
+              <!-- Payment Method & Cash Received -->
+              <div class="pos-pay-box">
+                <div class="pay-methods-sm">
+                  <button class="pay-btn-sm active" data-method="Cash" onclick="setPosPayMethod('Cash')">💵 Cash</button>
+                  <button class="pay-btn-sm" data-method="Card" onclick="setPosPayMethod('Card')">💳 Card</button>
+                  <button class="pay-btn-sm" data-method="Online" onclick="setPosPayMethod('Online')">📱 Online</button>
+                </div>
+                <div class="cash-row">
+                  <label for="posPaidInput">Received:</label>
+                  <input type="number" id="posPaidInput" placeholder="0" oninput="updatePosChange()" />
+                  <span id="posChangeDue" class="change-pill">Change: Rs. 0</span>
+                </div>
+              </div>
+
+              <div class="action-buttons">
+                <button class="btn btn-primary btn-lg" onclick="payAndPrintDualBills()">
+                  ✅ Pay &amp; Print 2 Bills (Kitchen + Customer) [F12]
+                </button>
+                <div class="action-row-2">
+                  <button class="btn btn-outline btn-sm" onclick="holdOrder()">⏸ Hold / Pending</button>
+                  <button class="btn btn-outline btn-sm" onclick="clearCart()">Clear [Esc]</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 2: PENDING / HOLD ORDERS -->
+      <section class="view" id="view-kitchen">
+        <div class="admin-grid">
+          <div class="card">
+            <div class="card-header">
+              <h3>Held / Pending Orders</h3>
+              <span class="badge-soft" id="pendingCountLabel">0 Pending</span>
+            </div>
+            <div class="pending-list" id="pendingList"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h3>Bill Settlement &amp; Dual Print</h3>
+              <span id="selectedOrderTag" class="order-tag">No order selected</span>
+            </div>
+            <div id="settlementContent" class="settlement-empty">
+              Select a pending order from the left to receive payment and print both bills.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 3: MENU MANAGEMENT -->
+      <section class="view" id="view-menu">
+        <div class="card">
+          <div class="card-header">
+            <h3>Menu Items</h3>
+            <button class="btn btn-primary btn-sm" onclick="toggleAddItemForm()">+ Add Dish</button>
+          </div>
+
+          <div class="add-item-form" id="addItemForm" style="display: none;">
+            <input type="text" id="newItemName" placeholder="Dish Name" />
+            <select id="newItemCat">
+              <option value="Burgers">Burgers</option>
+              <option value="BBQ & Grill">BBQ & Grill</option>
+              <option value="Karahi & Handi">Karahi & Handi</option>
+              <option value="Fast Food">Fast Food</option>
+              <option value="Drinks">Drinks</option>
+              <option value="Desserts">Desserts</option>
+            </select>
+            <input type="number" id="newItemPrice" placeholder="Price (PKR)" />
+            <input type="text" id="newItemEmoji" placeholder="Emoji (e.g. 🍕)" value="🍽️" />
+            <button class="btn btn-primary btn-sm" onclick="saveNewMenuItem()">Save</button>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>ID</th>
+                  <th>Dish</th>
+                  <th>Category</th>
+                  <th>Price (PKR)</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="menuTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- VIEW 4: SALES REPORTS & CSV DOWNLOAD -->
+      <section class="view" id="view-history">
+        <div class="card filter-card">
+          <div class="filter-bar">
+            <div class="filter-group">
+              <label for="filterType">Filter By:</label>
+              <select id="filterType" onchange="onFilterTypeChange()">
+                <option value="all">All Time</option>
+                <option value="date">Specific Date</option>
+                <option value="month">Specific Month</option>
+                <option value="range">Date Range</option>
+              </select>
+            </div>
+
+            <div class="filter-group" id="wrapDate" style="display:none;">
+              <label for="filterDate">Date:</label>
+              <input type="date" id="filterDate" onchange="renderHistory()" />
+            </div>
+
+            <div class="filter-group" id="wrapMonth" style="display:none;">
+              <label for="filterMonth">Month:</label>
+              <input type="month" id="filterMonth" onchange="renderHistory()" />
+            </div>
+
+            <div class="filter-group" id="wrapRange" style="display:none;">
+              <label for="filterFrom">From:</label>
+              <input type="date" id="filterFrom" onchange="renderHistory()" />
+              <label for="filterTo">To:</label>
+              <input type="date" id="filterTo" onchange="renderHistory()" />
+            </div>
+
+            <div class="filter-actions">
+              <button class="btn btn-outline btn-sm" onclick="resetReportFilters()">Reset</button>
+              <button class="btn btn-primary btn-sm" onclick="downloadSalesCSV()">⬇ Download Report (CSV / Excel)</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="kpi-strip">
+          <div class="kpi-card">
+            <span>Filtered Sales</span>
+            <strong id="histTotalSales">Rs. 0.00</strong>
+          </div>
+          <div class="kpi-card">
+            <span>Completed Orders</span>
+            <strong id="histCount">0</strong>
+          </div>
+          <div class="kpi-card">
+            <span>Cash Collected</span>
+            <strong id="histCash">Rs. 0.00</strong>
+          </div>
+          <div class="kpi-card">
+            <span>Card / Online</span>
+            <strong id="histDigital">Rs. 0.00</strong>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h3>Completed Bills</h3>
+            <span class="badge-soft" id="reportFilterLabel">Showing: All Time</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Order #</th>
+                  <th>Date &amp; Time</th>
+                  <th>Type / Table</th>
+                  <th>Items</th>
+                  <th>Method</th>
+                  <th>Net Total</th>
+                  <th>Action</th>
+                </tr>
+              </thead>
+              <tbody id="historyBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Hidden 80mm Dual Thermal Receipt (1: Kitchen Copy, 2: Customer Copy) -->
+  <div id="printArea" class="print-only"></div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="toast"></div>
+
+  <script src="script.js"></script>
+</body>
+</html>
